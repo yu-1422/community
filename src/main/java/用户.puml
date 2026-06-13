@@ -1,0 +1,92 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+
+' 参与者定义
+actor "维修人员" as Repairman
+
+' 核心用例
+rectangle "智慧社区管理系统" {
+  usecase "登录" as UC1
+  usecase "查看公告" as UC2
+  usecase "查看任务" as UC3
+  usecase "完工填报" as UC4
+  usecase "查看详情" as UC5
+  usecase "个人中心" as UC6
+
+  ' 登录的扩展用例
+  usecase "输入用户名密码" as UC1_1
+  usecase "JWT 令牌认证" as UC1_2
+
+  ' 查看公告的扩展用例
+  usecase "查看公告详情" as UC2_1
+  usecase "筛选公告" as UC2_2
+
+  ' 查看任务的扩展用例
+  usecase "查看任务列表" as UC3_1
+  usecase "查看任务详情" as UC3_2
+  usecase "筛选任务" as UC3_3
+  usecase "接收任务" as UC3_4
+
+  ' 完工填报的扩展用例
+  usecase "填写维修内容" as UC4_1
+  usecase "上传完工图片" as UC4_2
+  usecase "填写维修费用" as UC4_3
+  usecase "提交完工" as UC4_4
+  usecase "添加备注" as UC4_5
+
+  ' 查看详情的扩展用例
+  usecase "查看报修详情" as UC5_1
+  usecase "查看用户信息" as UC5_2
+  usecase "查看历史记录" as UC5_3
+
+  ' 个人中心的扩展用例
+  usecase "查看个人信息" as UC6_1
+  usecase "查看我的任务" as UC6_2
+  usecase "修改个人信息" as UC6_3
+  usecase "修改密码" as UC6_4
+  usecase "退出登录" as UC6_5
+}
+
+' 维修人员与核心用例的关联（箭头从维修人员指向用例）
+Repairman --> UC1
+Repairman --> UC2
+Repairman --> UC3
+Repairman --> UC4
+Repairman --> UC5
+Repairman --> UC6
+
+' 登录的 include 关系
+UC1 ..> UC1_1 : <<include>>
+UC1 ..> UC1_2 : <<include>>
+
+' 查看公告的 include 关系
+UC2 ..> UC2_1 : <<include>>
+UC2_2 ..> UC2 : <<extend>>
+
+' 查看任务的 include 和 extend 关系
+UC3 ..> UC3_1 : <<include>>
+UC3 ..> UC3_2 : <<include>>
+UC3_3 ..> UC3 : <<extend>>
+UC3_4 ..> UC3 : <<extend>>
+
+' 完工填报的 include 和 extend 关系
+UC4 ..> UC4_1 : <<include>>
+UC4 ..> UC4_2 : <<include>>
+UC4 ..> UC4_3 : <<include>>
+UC4 ..> UC4_4 : <<include>>
+UC4_5 ..> UC4 : <<extend>>
+
+' 查看详情的 include 关系
+UC5 ..> UC5_1 : <<include>>
+UC5 ..> UC5_2 : <<include>>
+UC5_3 ..> UC5 : <<extend>>
+
+' 个人中心的 include 和 extend 关系
+UC6 ..> UC6_1 : <<include>>
+UC6 ..> UC6_2 : <<include>>
+UC6_3 ..> UC6 : <<extend>>
+UC6_4 ..> UC6 : <<extend>>
+UC6_5 ..> UC6 : <<extend>>
+
+@enduml

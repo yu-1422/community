@@ -1,0 +1,150 @@
+{
+  "api_tests": [
+    {
+      "name": "用户注册API测试",
+      "request": {
+        "method": "POST",
+        "url": "http://localhost:8080/api/auth/register",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "username": "testuser123",
+          "password": "Abc12345",
+          "nickname": "测试用户123",
+          "phone": "13800138123",
+          "email": "test123@example.com"
+        }
+      },
+      "success_response": {
+        "code": 200,
+        "message": "操作成功",
+        "data": {
+          "token": "eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ0ZXN0dXNlcjEyMyIsInVzZXJJZCI6MSwicm9sZSI6IlJPTEVfVVNFUiIsImNyZWF0ZWQiOjE2OTY0NjY4MTQsImV4cCI6MTY5NjQ3MDQxNH0.abcdef123456",
+          "user": {
+            "id": 1,
+            "username": "testuser123",
+            "nickname": "测试用户123",
+            "phone": "13800138123",
+            "email": "test123@example.com",
+            "avatar": null,
+            "roleId": null,
+            "address": null,
+            "building": null,
+            "unit": null,
+            "houseNumber": null,
+            "status": 1,
+            "createTime": "2023-10-05T10:00:00",
+            "updateTime": "2023-10-05T10:00:00",
+            "deleted": 0
+          }
+        }
+      },
+      "error_responses": [
+        {
+          "scenario": "用户名已存在",
+          "code": 400,
+          "message": "用户名已存在"
+        },
+        {
+          "scenario": "参数不完整",
+          "code": 400,
+          "message": "用户名或密码不能为空"
+        }
+      ]
+    },
+    {
+      "name": "用户登录API测试",
+      "request": {
+        "method": "POST",
+        "url": "http://localhost:8080/api/auth/login",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "username": "testuser123",
+          "password": "Abc12345"
+        }
+      },
+      "success_response": {
+        "code": 200,
+        "message": "操作成功",
+        "data": {
+          "token": "eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ0ZXN0dXNlcjEyMyIsInVzZXJJZCI6MSwicm9sZSI6IlJPTEVfVVNFUiIsImNyZWF0ZWQiOjE2OTY0NjY4MTQsImV4cCI6MTY5NjQ3MDQxNH0.abcdef123456",
+          "user": {
+            "id": 1,
+            "username": "testuser123",
+            "nickname": "测试用户123",
+            "phone": "13800138123",
+            "email": "test123@example.com",
+            "avatar": null,
+            "roleId": null,
+            "address": null,
+            "building": null,
+            "unit": null,
+            "houseNumber": null,
+            "status": 1,
+            "createTime": "2023-10-05T10:00:00",
+            "updateTime": "2023-10-05T10:00:00",
+            "deleted": 0
+          }
+        }
+      },
+      "error_responses": [
+        {
+          "scenario": "用户名或密码错误",
+          "code": 400,
+          "message": "用户名或密码错误"
+        },
+        {
+          "scenario": "参数不完整",
+          "code": 400,
+          "message": "用户名或密码不能为空"
+        }
+      ]
+    },
+    {
+      "name": "获取当前用户信息API测试",
+      "request": {
+        "method": "GET",
+        "url": "http://localhost:8080/api/auth/me",
+        "headers": {
+          "Authorization": "Bearer eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJ0ZXN0dXNlcjEyMyIsInVzZXJJZCI6MSwicm9sZSI6IlJPTEVfVVNFUiIsImNyZWF0ZWQiOjE2OTY0NjY4MTQsImV4cCI6MTY5NjQ3MDQxNH0.abcdef123456"
+        }
+      },
+      "success_response": {
+        "code": 200,
+        "message": "操作成功",
+        "data": {
+          "id": 1,
+          "username": "testuser123",
+          "nickname": "测试用户123",
+          "phone": "13800138123",
+          "email": "test123@example.com",
+          "avatar": null,
+          "roleId": null,
+          "address": null,
+          "building": null,
+          "unit": null,
+          "houseNumber": null,
+          "status": 1,
+          "createTime": "2023-10-05T10:00:00",
+          "updateTime": "2023-10-05T10:00:00",
+          "deleted": 0
+        }
+      },
+      "error_responses": [
+        {
+          "scenario": "未提供令牌",
+          "code": 401,
+          "message": "未授权"
+        },
+        {
+          "scenario": "令牌无效或已过期",
+          "code": 401,
+          "message": "未授权"
+        }
+      ]
+    }
+  ]
+}

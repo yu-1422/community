@@ -1,0 +1,64 @@
+# 应用配置
+server:
+  port: 8081
+  servlet:
+    context-path: /api
+
+# 数据库和Spring配置
+spring:
+  main:
+    allow-bean-definition-overriding: false
+    allow-circular-references: true
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/community_tc?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: root
+    password: 123456
+  cache:
+    type: redis
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+      timeout: 3000ms
+  thymeleaf:
+    cache: false
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 100MB
+
+# 文件存储配置
+file:
+  upload-dir: d:/IdeaProjects/community-tc/demo/uploads/
+  access-url: /api/upload/
+
+# MyBatis-Plus配置
+mybatis-plus:
+  mapper-locations: classpath:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: AUTO
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# JWT配置
+jwt:
+  secret: ${JWT_SECRET:communitymanagementsystemsecretkey2024superlongandsecurerandomstringthatisatleast64characterslong}
+  expiration: 3600
+
+# 日志配置
+logging:
+  level:
+    root: info
+    com.comm.demo: debug
+    org.springframework.security: debug
+    org.springframework.web: debug
+  file:
+    path: logs
+    name: community.log

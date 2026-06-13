@@ -1,0 +1,260 @@
+package com.comm.demo.controller;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.comm.demo.entity.Comment;
+import com.comm.demo.entity.User;
+import com.comm.demo.service.CommentService;
+import com.comm.demo.service.UserService;
+import com.comm.demo.util.Result;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping("/comment")
+public class CommentController {
+
+    private static final Logger logger = LoggerFactory.getLogger(CommentController.class);
+    
+    @Autowired
+    private CommentService commentService;
+    
+    @Autowired
+    private UserService userService;
+
+    // 获取帖子的评论列表
+    @GetMapping("/list")
+    public Result<?> getCommentList(@RequestParam Long postId,
+                                   @RequestParam(defaultValue = "1") Integer pageNum,
+                                   @RequestParam(defaultValue = "10") Integer pageSize) {
+        // 首先获取所有评论（包括回复）
+        Page<Comment> page = new Page<>(pageNum, pageSize);
+        LambdaQueryWrapper<Comment> queryWrapper = new LambdaQueryWrapper<>();
+        queryWrapper.eq(Comment::getPostId, postId);
+        // 移除deleted字段条件，因为数据库表中不存在该列
+        queryWrapper.orderByDesc(Comment::getCreateTime);
+        Page<Comment> resultPage = commentService.page(page, queryWrapper);
+        
+        // 获取所有评论的userId
+        List<Long> userIds = resultPage.getRecords().stream()
+                .map(Comment::getUserId)
+                .distinct()
+                .collect(Collectors.toList());
+        
+        // 查询用户信息
+        List<User> users = userService.listByIds(userIds);
+        Map<Long, String> userNicknameMap = users.stream()
+                .collect(Collectors.toMap(User::getId, User::getUsername));
+        
+        // 将评论转换为Map，并构建嵌套结构
+        // 1. 首先创建所有评论的Map
+        Map<Long, Map<String, Object>> commentMapById = new HashMap<>();
+        // 2. 先处理主评论（parentId为null或0的评论）
+        List<Map<String, Object>> mainComments = new ArrayList<>();
+        
+        for (Comment comment : resultPage.getRecords()) {
+            Map<String, Object> commentMap = new HashMap<>();
+            commentMap.put("id", comment.getId());
+            commentMap.put("postId", comment.getPostId());
+            commentMap.put("userId", comment.getUserId());
+            commentMap.put("content", comment.getContent());
+            commentMap.put("parentId", comment.getParentId());
+            commentMap.put("likeCount", comment.getLikeCount());
+            commentMap.put("createTime", comment.getCreateTime());
+            commentMap.put("updateTime", comment.getUpdateTime());
+            commentMap.put("username", userNicknameMap.getOrDefault(comment.getUserId(), "未知用户"));
+            commentMap.put("replies", new ArrayList<>()); // 初始化回复列表
+            
+            commentMapById.put(comment.getId(), commentMap);
+            
+            // 如果是主评论（没有父评论），添加到主评论列表
+            if (comment.getParentId() == null || comment.getParentId() == 0) {
+                mainComments.add(commentMap);
+            }
+        }
+        
+        // 3. 处理回复，将回复添加到对应的主评论中
+        for (Comment comment : resultPage.getRecords()) {
+            if (comment.getParentId() != null && comment.getParentId() != 0) {
+                Map<String, Object> replyMap = commentMapById.get(comment.getId());
+                Map<String, Object> parentCommentMap = commentMapById.get(comment.getParentId());
+                
+                if (replyMap != null && parentCommentMap != null) {
+                    // 获取被回复者的用户名
+                    Comment parentComment = commentService.getById(comment.getParentId());
+                    if (parentComment != null) {
+                        String targetUsername = userNicknameMap.getOrDefault(parentComment.getUserId(), "未知用户");
+                        replyMap.put("targetUsername", targetUsername);
+                    }
+                    
+                    // 将回复添加到父评论的回复列表中
+                    @SuppressWarnings("unchecked")
+                    List<Map<String, Object>> replies = (List<Map<String, Object>>) parentCommentMap.get("replies");
+                    replies.add(replyMap);
+                }
+            }
+        }
+        
+        // 创建新的分页结果
+        Page<Map<String, Object>> pageWithUserInfo = new Page<>();
+        pageWithUserInfo.setRecords(mainComments);
+        pageWithUserInfo.setTotal(resultPage.getTotal());
+        pageWithUserInfo.setCurrent(resultPage.getCurrent());
+        pageWithUserInfo.setSize(resultPage.getSize());
+        pageWithUserInfo.setPages(resultPage.getPages());
+        
+        return Result.success(pageWithUserInfo);
+    }
+
+    // 获取评论详情
+    @GetMapping("/{id}")
+    public Result<?> getCommentById(@PathVariable Long id) {
+        Comment comment = commentService.getById(id);
+        if (comment == null) {
+            return Result.notFound();
+        }
+        return Result.success(comment);
+    }
+
+    // 添加评论
+    @PostMapping
+    public Result<?> addComment(@RequestBody Map<String, Object> commentMap) {
+        Comment comment = new Comment();
+        comment.setLikeCount(0);
+        comment.setPostId(Long.valueOf(commentMap.get("postId").toString()));
+        comment.setContent(commentMap.get("content").toString());
+        
+        // 设置parentId（如果存在）
+        Object parentIdObj = commentMap.get("parentId");
+        if (parentIdObj != null && !parentIdObj.toString().isEmpty()) {
+            try {
+                comment.setParentId(Long.valueOf(parentIdObj.toString()));
+            } catch (NumberFormatException e) {
+                // parentId不是有效数字，设置为null
+                comment.setParentId(null);
+            }
+        }
+        
+        // 获取前端传递的用户名
+        String frontendUsername = commentMap.get("username") != null ? commentMap.get("username").toString() : null;
+        logger.info("前端传递的用户名: {}", frontendUsername);
+        
+        // 从Security上下文中获取当前登录用户
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            if (authentication != null && authentication.isAuthenticated()) {
+                // 获取当前登录用户信息（处理不同类型的principal）
+                String currentUsername = null;
+                
+                if (authentication.getPrincipal() instanceof String) {
+                    // JwtAuthenticationFilter中设置的是String类型的用户名
+                    currentUsername = (String) authentication.getPrincipal();
+                } else if (authentication.getPrincipal() instanceof UserDetails) {
+                    // 兼容UserDetails类型
+                    UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+                    currentUsername = userDetails.getUsername();
+                }
+                
+                if (currentUsername != null) {
+                    logger.info("当前登录用户: {}", currentUsername);
+                    
+                    // 根据用户名查询用户ID
+                    LambdaQueryWrapper<User> userQuery = new LambdaQueryWrapper<>();
+                    userQuery.eq(User::getUsername, currentUsername);
+                    User user = userService.getOne(userQuery);
+                    
+                    if (user != null) {
+                        comment.setUserId(user.getId());
+                        logger.info("设置评论用户ID为: {}, 用户名: {}", user.getId(), currentUsername);
+                    } else {
+                        logger.error("无法找到用户: {}", currentUsername);
+                        return Result.error("无法找到用户信息");
+                    }
+                } else {
+                    logger.error("无法获取用户名");
+                    return Result.error("请先登录");
+                }
+            } else {
+                logger.error("用户未登录或认证信息无效");
+                return Result.error("请先登录");
+            }
+        } catch (Exception e) {
+            logger.error("获取当前用户信息异常: {}", e.getMessage());
+            return Result.error("获取用户信息失败");
+        }
+        
+        boolean success = commentService.save(comment);
+        logger.info("评论保存结果: {}, 用户ID: {}", success, comment.getUserId());
+        
+        // 保存成功后，查询完整评论信息（包含用户信息）返回给前端
+        if (success) {
+            Comment savedComment = commentService.getById(comment.getId());
+            if (savedComment != null) {
+                // 优先使用前端传递的用户名，如果为空则查询数据库
+                String usernameToReturn = frontendUsername;
+                if (usernameToReturn == null || usernameToReturn.isEmpty()) {
+                    User user = userService.getById(savedComment.getUserId());
+                    if (user != null) {
+                        usernameToReturn = user.getUsername();
+                    }
+                }
+                
+                // 创建包含用户名的响应对象
+                Map<String, Object> response = new HashMap<>();
+                response.put("id", savedComment.getId());
+                response.put("postId", savedComment.getPostId());
+                response.put("userId", savedComment.getUserId());
+                response.put("content", savedComment.getContent());
+                response.put("parentId", savedComment.getParentId());
+                response.put("likeCount", savedComment.getLikeCount());
+                response.put("createTime", savedComment.getCreateTime());
+                response.put("updateTime", savedComment.getUpdateTime());
+                response.put("username", usernameToReturn != null ? usernameToReturn : "未知用户");
+                return Result.success(response);
+            }
+        }
+        
+        return Result.error("添加评论失败");
+    }
+
+    // 更新评论
+    @PutMapping
+    public Result<?> updateComment(@RequestBody Comment comment) {
+        boolean success = commentService.updateById(comment);
+        return success ? Result.success() : Result.error("更新评论失败");
+    }
+
+    // 删除评论（逻辑删除）
+    @DeleteMapping("/{id}")
+    public Result<?> deleteComment(@PathVariable Long id) {
+        boolean success = commentService.removeById(id);
+        return success ? Result.success() : Result.error("删除评论失败");
+    }
+
+    // 点赞评论
+    @PostMapping("/like")
+    public Result<?> likeComment(@RequestBody Map<String, Object> params) {
+        Long id = Long.valueOf(params.get("id").toString());
+        boolean success = commentService.incrementLikeCount(id);
+        return success ? Result.success() : Result.error("点赞失败");
+    }
+
+    // 取消点赞评论
+    @PostMapping("/unlike")
+    public Result<?> unlikeComment(@RequestBody Map<String, Object> params) {
+        Long id = Long.valueOf(params.get("id").toString());
+        boolean success = commentService.decrementLikeCount(id);
+        return success ? Result.success() : Result.error("取消点赞失败");
+    }
+}
